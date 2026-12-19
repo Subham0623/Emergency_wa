@@ -50,7 +50,7 @@ lib/
 1. Install [Flutter](https://docs.flutter.dev/get-started/install) and an Android emulator (or connect an Android phone with USB debugging on).
 2. Clone the repository:
    ```
-   git clone https://github.com/YOUR-USERNAME/emergency_wa.git
+   git clone https://github.com/Subham0623/Emergency_wa.git
    cd emergency_wa
    ```
 3. Get the packages:
