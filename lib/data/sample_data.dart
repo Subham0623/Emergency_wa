@@ -1,0 +1,40 @@
+import '../models/warning.dart';
+
+const sampleWarnings = <Warning>[
+  Warning(
+    id: 'w1',
+    title: 'Bushfire near Wanneroo',
+    level: WarningLevel.emergency,
+    area: 'Wanneroo and surrounding suburbs',
+    source: 'DFES',
+    lastUpdated: 'Updated 10 minutes ago',
+    doThis: 'Leave now if the way is clear.',
+    whatToDo: 'Leave immediately if your path is safe. Do not wait for further warnings. Follow the instructions of emergency services.',
+    mapX: 0.30,
+    mapY: 0.30,
+  ),
+  Warning(
+    id: 'w2',
+    title: 'Grass fire in Joondalup',
+    level: WarningLevel.watchAndAct,
+    area: 'Joondalup',
+    source: 'DFES',
+    lastUpdated: 'Updated 25 minutes ago',
+    doThis: 'Prepare to leave and monitor conditions.',
+    whatToDo: 'Check your bushfire plan, pack essentials and be ready to leave. Conditions may change quickly.',
+    mapX: 0.55,
+    mapY: 0.50,
+  ),
+  Warning(
+    id: 'w3',
+    title: 'Smoke from burn-off in Kalamunda',
+    level: WarningLevel.advice,
+    area: 'Kalamunda',
+    source: 'DFES',
+    lastUpdated: 'Updated 1 hour ago',
+    doThis: 'Stay informed. No immediate action needed.',
+    whatToDo: 'Smoke may affect people with breathing conditions. Keep windows closed and check for updates.',
+    mapX: 0.75,
+    mapY: 0.70,
+  ),
+];
