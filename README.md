@@ -15,15 +15,15 @@ Figma prototype: https://www.figma.com/proto/5izwj5UyCgVYcgelPAehwA/Emergency-WA
 - **Home:** warnings map with markers, warning cards, search bar with "Near me", and Warnings / Fire danger / Fire bans tabs
 - **Warning detail:** affected area, source, last update, "What to do" and "Read aloud"
 - **Fire danger and Fire bans:** Today / Tomorrow toggle, ratings shown as number, name and colour, and a "What does this mean?" explanation
-- **Search:** results list, location page and a "No places found" state
-- **Watch zones:** add, save, view and manage zones, with a "Watch zone saved" confirmation
+- **Search:** place search start, WA search results, location details, and a no-results state; locations can be saved as watch zones or opened in the main map view
+- **Watch zones:** add and save named places, set a watch radius and alert preference, then view or manage zones with a "Watch zone saved" confirmation
 - **Call 000:** a fixed button on main screens with a confirmation step before calling
 - **Navigation:** bottom navigation bar (Map, Warnings, Inbox, My hub)
 
 ### Not implemented
 
 - Live warning data and real push notifications (these need a backend)
-- Fully interactive map (a static map image with markers is used)
+- Live map data and navigation (an illustrated local Perth map with sample markers is used)
 - Alerts inbox, Resources section and Radio
 
 ## Tech

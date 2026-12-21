@@ -8,14 +8,23 @@ class Call000Button extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FloatingActionButton.extended(
-      backgroundColor: AppColors.red,
-      foregroundColor: Colors.white,
-      onPressed: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => const EmergencyCallScreen()),
+    return SizedBox(
+      key: const Key('call-000-button'),
+      width: 132,
+      height: 53.78,
+      child: FilledButton.icon(
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.red,
+          foregroundColor: Colors.white,
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+        ),
+        onPressed: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const EmergencyCallScreen()),
+        ),
+        icon: const Icon(Icons.call),
+        label: const Text('Call 000'),
       ),
-      icon: const Icon(Icons.call),
-      label: const Text('Call 000'),
     );
   }
 }

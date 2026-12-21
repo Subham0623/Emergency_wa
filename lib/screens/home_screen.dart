@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../models/watch_zone.dart';
 import '../models/warning.dart';
 import '../providers/app_state.dart';
 import '../theme.dart';
 import '../widgets/call_000_button.dart';
 import 'emergency_pages.dart';
+import 'search_places_page.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -16,19 +18,28 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final TextEditingController _searchController = TextEditingController();
-  final TextEditingController _watchZoneController = TextEditingController();
   int _bottomTab = 0;
   int _categoryTab = 0;
   int _hubTab = 0;
   bool _menuOpen = false;
   bool _mapOpen = false;
+  bool _searchOpen = false;
+  bool _addingWatchZone = false;
+  WatchZone? _savedWatchZone;
+  WatchZone? _managingWatchZone;
   Warning? _selectedWarning;
-  final List<String> _watchZones = [];
+  String? _selectedLocation;
+  final List<WatchZone> _watchZones = [
+    const WatchZone(
+      name: 'Home zone',
+      address: 'Margaret River WA',
+      warningCount: 1,
+    ),
+  ];
 
   @override
   void dispose() {
     _searchController.dispose();
-    _watchZoneController.dispose();
     super.dispose();
   }
 
@@ -37,7 +48,13 @@ class _HomeScreenState extends State<HomeScreen> {
       _bottomTab = index;
       _menuOpen = false;
       _mapOpen = false;
+      _searchOpen = false;
+      _selectedLocation = null;
+      _searchController.clear();
       _selectedWarning = null;
+      _addingWatchZone = false;
+      _savedWatchZone = null;
+      _managingWatchZone = null;
     });
   }
 
@@ -47,6 +64,9 @@ class _HomeScreenState extends State<HomeScreen> {
       _categoryTab = index;
       _menuOpen = false;
       _mapOpen = false;
+      _searchOpen = false;
+      _selectedLocation = null;
+      _searchController.clear();
       _selectedWarning = null;
     });
   }
@@ -54,6 +74,9 @@ class _HomeScreenState extends State<HomeScreen> {
   void _openMenuItem(String label) {
     setState(() {
       _menuOpen = false;
+      _searchOpen = false;
+      _selectedLocation = null;
+      _searchController.clear();
       _selectedWarning = null;
       _mapOpen = label == 'Map';
       switch (label) {
@@ -73,37 +96,107 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  Future<void> _addWatchZone() async {
-    _watchZoneController.clear();
-    final zone = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Add a watch zone'),
-        content: TextField(
-          controller: _watchZoneController,
-          autofocus: true,
-          decoration: const InputDecoration(
-            labelText: 'Suburb or town',
-            hintText: 'e.g. Midland',
-          ),
-          onSubmitted: (value) => Navigator.pop(context, value.trim()),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () =>
-                Navigator.pop(context, _watchZoneController.text.trim()),
-            child: const Text('Add zone'),
-          ),
-        ],
-      ),
+  void _saveWatchZone(WatchZone zone) {
+    setState(() {
+      _watchZones.add(zone);
+      _addingWatchZone = false;
+      _savedWatchZone = zone;
+    });
+  }
+
+  void _viewWatchZones() {
+    setState(() {
+      _bottomTab = 3;
+      _hubTab = 0;
+      _searchOpen = false;
+      _selectedLocation = null;
+      _searchController.clear();
+      _savedWatchZone = null;
+      _managingWatchZone = null;
+    });
+  }
+
+  void _closeWatchZoneFlow() {
+    setState(() {
+      if (_searchOpen && _selectedLocation != null) {
+        _bottomTab = 0;
+      }
+      _addingWatchZone = false;
+      _savedWatchZone = null;
+      _managingWatchZone = null;
+    });
+  }
+
+  void _openSearchPage() {
+    setState(() {
+      _bottomTab = 0;
+      _searchOpen = true;
+      _selectedLocation = null;
+      _searchController.clear();
+    });
+  }
+
+  void _closeSearchPage() {
+    setState(() {
+      if (_selectedLocation != null) {
+        _selectedLocation = null;
+      } else {
+        _searchOpen = false;
+        _searchController.clear();
+      }
+    });
+  }
+
+  void _onPlaceSearchChanged(String query) {
+    setState(() {
+      _selectedLocation = null;
+      if (_searchController.text != query) _searchController.text = query;
+    });
+  }
+
+  void _selectPlace(String location) {
+    setState(() {
+      _selectedLocation = location;
+      _searchController.text = location;
+    });
+  }
+
+  void _addSelectedLocationAsWatchZone() {
+    setState(() {
+      _bottomTab = 3;
+      _addingWatchZone = true;
+    });
+  }
+
+  void _viewNearby() {
+    setState(() {
+      _searchOpen = false;
+      _selectedLocation = null;
+      _searchController.clear();
+      _bottomTab = 0;
+      _categoryTab = 0;
+    });
+  }
+
+  void _updateWatchZone(WatchZone updatedZone) {
+    final index = _watchZones.indexWhere(
+      (zone) =>
+          zone.name == updatedZone.name && zone.address == updatedZone.address,
     );
-    if (zone != null && zone.isNotEmpty && mounted) {
-      setState(() => _watchZones.add(zone));
-    }
+    if (index < 0) return;
+    setState(() {
+      _watchZones[index] = updatedZone;
+      _managingWatchZone = null;
+    });
+  }
+
+  void _removeWatchZone(WatchZone zone) {
+    setState(() {
+      _watchZones.removeWhere(
+        (item) => item.name == zone.name && item.address == zone.address,
+      );
+      _managingWatchZone = null;
+    });
   }
 
   @override
@@ -115,7 +208,12 @@ class _HomeScreenState extends State<HomeScreen> {
           warning.area.toLowerCase().contains(search);
     }).toList();
     final showingDetail = _selectedWarning != null;
-    final showingHeader = !_menuOpen && !showingDetail;
+    final showingWatchZoneFlow =
+        _addingWatchZone ||
+        _savedWatchZone != null ||
+        _managingWatchZone != null;
+    final showingHeader =
+        !_menuOpen && !showingDetail && !showingWatchZoneFlow && !_searchOpen;
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -127,6 +225,10 @@ class _HomeScreenState extends State<HomeScreen> {
               _BackHeader(onBack: () => setState(() => _selectedWarning = null))
             else if (_menuOpen)
               _BackHeader(onBack: () => setState(() => _menuOpen = false))
+            else if (showingWatchZoneFlow)
+              _BackHeader(onBack: _closeWatchZoneFlow)
+            else if (_searchOpen)
+              _BackHeader(onBack: _closeSearchPage)
             else
               _BrandHeader(
                 onRadio: () => _showMessage('Emergency radio is a preview.'),
@@ -139,6 +241,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 controller: _searchController,
                 onChanged: (_) => setState(() {}),
                 onNearMe: () => _showMessage('Location search is a preview.'),
+                onTap: _openSearchPage,
               ),
             if (showingHeader && _bottomTab == 0 && !_mapOpen)
               _CategoryTabs(
@@ -163,6 +266,56 @@ class _HomeScreenState extends State<HomeScreen> {
       return MenuPage(
         onSelect: _openMenuItem,
         onClose: () => setState(() => _menuOpen = false),
+      );
+    }
+    if (_addingWatchZone) {
+      return AddWatchZonePage(
+        onSave: _saveWatchZone,
+        onCancel: _closeWatchZoneFlow,
+        onNotificationSettings: () =>
+            _showMessage('Notification settings are a preview.'),
+        initialName: _selectedLocation == null ? '' : 'Home',
+        initialAddress: _selectedLocation == null
+            ? ''
+            : _selectedLocation == 'Perth WA'
+            ? '27 St Georges Terrace\nPerth WA 6000'
+            : _selectedLocation!,
+      );
+    }
+    if (_savedWatchZone case final zone?) {
+      return WatchZoneSavedPage(
+        zone: zone,
+        onManage: () => setState(() {
+          _savedWatchZone = null;
+          _managingWatchZone = zone;
+        }),
+        onViewZones: _viewWatchZones,
+      );
+    }
+    if (_managingWatchZone case final zone?) {
+      return ManageWatchZonePage(
+        zone: zone,
+        onSave: _updateWatchZone,
+        onRemove: () => _removeWatchZone(zone),
+      );
+    }
+    if (_searchOpen) {
+      if (_selectedLocation case final location?) {
+        return LocationDetailPage(
+          location: location,
+          controller: _searchController,
+          onQueryChanged: _onPlaceSearchChanged,
+          onNearMe: () => _selectPlace('Perth WA'),
+          onAddAsWatchZone: _addSelectedLocationAsWatchZone,
+          onViewNearby: _viewNearby,
+        );
+      }
+      return SearchPlacesPage(
+        controller: _searchController,
+        watchZones: _watchZones,
+        onQueryChanged: _onPlaceSearchChanged,
+        onPlaceSelected: _selectPlace,
+        onNearMe: () => _selectPlace('Perth WA'),
       );
     }
     if (_selectedWarning case final warning?) {
@@ -212,8 +365,11 @@ class _HomeScreenState extends State<HomeScreen> {
       selectedTab: _hubTab,
       watchZones: _watchZones,
       onTabSelected: (tab) => setState(() => _hubTab = tab),
-      onAddWatchZone: _addWatchZone,
-      onRemoveWatchZone: (zone) => setState(() => _watchZones.remove(zone)),
+      onAddWatchZone: () => setState(() => _addingWatchZone = true),
+      onManageWatchZone: (zone) => setState(() => _managingWatchZone = zone),
+      onToggleAlerts: _updateWatchZone,
+      onNotificationSettings: () =>
+          _showMessage('Notification settings are a preview.'),
     );
   }
 
@@ -341,11 +497,13 @@ class _SearchBar extends StatelessWidget {
   final TextEditingController controller;
   final ValueChanged<String> onChanged;
   final VoidCallback onNearMe;
+  final VoidCallback onTap;
 
   const _SearchBar({
     required this.controller,
     required this.onChanged,
     required this.onNearMe,
+    required this.onTap,
   });
 
   @override
@@ -358,6 +516,8 @@ class _SearchBar extends StatelessWidget {
             child: TextField(
               controller: controller,
               onChanged: onChanged,
+              onTap: onTap,
+              readOnly: true,
               style: const TextStyle(fontSize: 13),
               decoration: InputDecoration(
                 hintText: 'Search a WA suburb or town',
@@ -412,10 +572,29 @@ class _CategoryTabs extends StatelessWidget {
                 child: selectedIndex == index
                     ? FilledButton(
                         onPressed: () => onSelected(index),
-                        child: Text(labels[index]),
+                        style: FilledButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                        child: Text(
+                          labels[index],
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       )
                     : OutlinedButton(
                         onPressed: () => onSelected(index),
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: AppColors.mint,
+                          foregroundColor: AppColors.deepTeal,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          side: const BorderSide(color: AppColors.grayGreen),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
                         child: Text(
                           labels[index],
                           maxLines: 1,

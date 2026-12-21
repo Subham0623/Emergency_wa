@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../models/watch_zone.dart';
 import '../models/warning.dart';
 import '../theme.dart';
 import '../widgets/warning_card.dart';
@@ -30,42 +31,39 @@ class WarningHomePage extends StatelessWidget {
             actionLabel: 'View map',
             onAction: onMapSelected,
           )
-        else ...[
+        else
           _FeaturedWarningCard(
             warning: featured,
             onOpen: () => onWarningSelected(featured),
           ),
-          const SizedBox(height: 10),
-          _WarningLegend(warningCount: warnings.length),
-          const SizedBox(height: 12),
-          const _InformationCard(
-            title: 'High fire danger today',
-            message: 'Fires can be dangerous. Be ready to act and check your bushfire plan.',
-            color: Color(0xFFFFF7D8),
-            icon: Icons.warning_amber,
+        const SizedBox(height: 14),
+        Text(
+          'Warnings near Perth',
+          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+            color: AppColors.deepTeal,
+            fontWeight: FontWeight.w700,
           ),
-          const SizedBox(height: 14),
-          OutlinedButton.icon(
-            onPressed: onMapSelected,
-            icon: const Icon(Icons.map_outlined),
-            label: const Text('View alerts on map'),
-          ),
-          if (warnings.length > 1) ...[
-            const SizedBox(height: 16),
-            Text(
-              'More warnings',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: AppColors.deepTeal,
-                fontWeight: FontWeight.w700,
+        ),
+        const SizedBox(height: 8),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(9),
+          child: Material(
+            color: const Color(0xFFE7EDE3),
+            child: InkWell(
+              key: const Key('home-map-preview'),
+              onTap: onMapSelected,
+              child: const SizedBox(
+                height: 194,
+                child: IllustratedEmergencyMap(
+                  showHomeZone: true,
+                  showIncidentMarkers: true,
+                ),
               ),
             ),
-            for (final warning in warnings.skip(1))
-              WarningCard(
-                warning: warning,
-                onTap: () => onWarningSelected(warning),
-              ),
-          ],
-        ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        _WarningLegend(warningCount: warnings.length),
       ],
     );
   }
@@ -342,9 +340,9 @@ class MapAlertsPage extends StatelessWidget {
                       ? null
                       : () => onWarningSelected(warnings.first),
                   child: const IllustratedEmergencyMap(
-                    showWarningArea: true,
+                    showWarningBoundary: true,
                     showHomeZone: true,
-                    useWesternAustraliaMap: true,
+                    showIncidentMarkers: true,
                   ),
                 ),
               ),
@@ -385,7 +383,7 @@ class MapAlertsPage extends StatelessWidget {
                         const SizedBox(width: 8),
                         const Expanded(
                           child: Text(
-                            'Map preview · sample locations only',
+                            'Perth area · sample locations only',
                             style: TextStyle(fontSize: 13),
                           ),
                         ),
@@ -510,10 +508,12 @@ class InboxPage extends StatelessWidget {
 
 class HubPage extends StatelessWidget {
   final int selectedTab;
-  final List<String> watchZones;
+  final List<WatchZone> watchZones;
   final ValueChanged<int> onTabSelected;
   final VoidCallback onAddWatchZone;
-  final ValueChanged<String> onRemoveWatchZone;
+  final ValueChanged<WatchZone> onManageWatchZone;
+  final ValueChanged<WatchZone> onToggleAlerts;
+  final VoidCallback onNotificationSettings;
 
   const HubPage({
     super.key,
@@ -521,7 +521,9 @@ class HubPage extends StatelessWidget {
     required this.watchZones,
     required this.onTabSelected,
     required this.onAddWatchZone,
-    required this.onRemoveWatchZone,
+    required this.onManageWatchZone,
+    required this.onToggleAlerts,
+    required this.onNotificationSettings,
   });
 
   @override
@@ -545,34 +547,36 @@ class HubPage extends StatelessWidget {
         ),
         const SizedBox(height: 14),
         if (selectedTab == 0)
-          if (watchZones.isEmpty)
-            _EmptyState(
-              icon: Icons.add_location_alt_outlined,
-              title: 'No watch zones yet',
-              message: 'Add a place to keep track of warnings around it.',
-              actionLabel: 'Add a watch zone',
-              onAction: onAddWatchZone,
-            )
-          else ...[
-            for (final zone in watchZones)
-              Card(
-                child: ListTile(
-                  leading: const Icon(Icons.location_on_outlined),
-                  title: Text(zone),
-                  subtitle: const Text('Watch zone'),
-                  trailing: IconButton(
-                    tooltip: 'Remove watch zone',
-                    onPressed: () => onRemoveWatchZone(zone),
-                    icon: const Icon(Icons.delete_outline),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _NotificationStatusCard(onOpenSettings: onNotificationSettings),
+              const SizedBox(height: 10),
+              if (watchZones.isEmpty)
+                _EmptyState(
+                  icon: Icons.add_location_alt_outlined,
+                  title: 'No watch zones yet',
+                  message: 'Add a place to keep track of warnings around it.',
+                  actionLabel: 'Add a watch zone',
+                  onAction: onAddWatchZone,
+                )
+              else ...[
+                for (final zone in watchZones)
+                  _WatchZoneCard(
+                    zone: zone,
+                    onManage: () => onManageWatchZone(zone),
+                    onToggleAlerts: (enabled) =>
+                        onToggleAlerts(zone.copyWith(alertsEnabled: enabled)),
                   ),
+                const SizedBox(height: 4),
+                FilledButton.icon(
+                  onPressed: onAddWatchZone,
+                  icon: const Icon(Icons.add),
+                  label: const Text('Add a watch zone'),
                 ),
-              ),
-            FilledButton.icon(
-              onPressed: onAddWatchZone,
-              icon: const Icon(Icons.add),
-              label: const Text('Add a watch zone'),
-            ),
-          ]
+              ],
+            ],
+          )
         else
           const Column(
             children: [
@@ -594,6 +598,492 @@ class HubPage extends StatelessWidget {
             ],
           ),
       ],
+    );
+  }
+}
+
+class AddWatchZonePage extends StatefulWidget {
+  final ValueChanged<WatchZone> onSave;
+  final String initialName;
+  final String initialAddress;
+  final VoidCallback onCancel;
+  final VoidCallback onNotificationSettings;
+
+  const AddWatchZonePage({
+    super.key,
+    required this.onSave,
+    required this.onCancel,
+    required this.onNotificationSettings,
+    this.initialName = '',
+    this.initialAddress = '',
+  });
+
+  @override
+  State<AddWatchZonePage> createState() => _AddWatchZonePageState();
+}
+
+class _AddWatchZonePageState extends State<AddWatchZonePage> {
+  final _nameController = TextEditingController();
+  final _addressController = TextEditingController();
+  int _radiusKm = 1;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController.text = widget.initialName;
+    _addressController.text = widget.initialAddress;
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _addressController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final canSave =
+        _nameController.text.trim().isNotEmpty &&
+        _addressController.text.trim().isNotEmpty;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+      children: [
+        Text(
+          'Add watch zone',
+          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+            color: AppColors.deepTeal,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          'Keep track of warnings around a place.',
+          style: TextStyle(color: AppColors.slate),
+        ),
+        const SizedBox(height: 14),
+        _NotificationStatusCard(onOpenSettings: widget.onNotificationSettings),
+        const SizedBox(height: 14),
+        const Text(
+          'Zone name',
+          style: TextStyle(
+            color: AppColors.deepTeal,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 5),
+        TextField(
+          controller: _nameController,
+          textCapitalization: TextCapitalization.words,
+          onChanged: (_) => setState(() {}),
+          decoration: const InputDecoration(
+            hintText: 'e.g. Home',
+            border: OutlineInputBorder(),
+            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          ),
+        ),
+        const SizedBox(height: 12),
+        const Text(
+          'Location',
+          style: TextStyle(
+            color: AppColors.deepTeal,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 5),
+        TextField(
+          controller: _addressController,
+          textCapitalization: TextCapitalization.words,
+          onChanged: (_) => setState(() {}),
+          minLines: 2,
+          maxLines: 2,
+          decoration: const InputDecoration(
+            hintText: 'Enter a suburb or address',
+            border: OutlineInputBorder(),
+            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          ),
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          'Enter a suburb or address',
+          style: TextStyle(color: AppColors.slate, fontSize: 10),
+        ),
+        Container(
+          margin: const EdgeInsets.only(top: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+          decoration: BoxDecoration(
+            color: AppColors.mint,
+            borderRadius: BorderRadius.circular(9),
+          ),
+          child: Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Watch radius',
+                  style: TextStyle(
+                    color: AppColors.deepTeal,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              DropdownButton<int>(
+                value: _radiusKm,
+                underline: const SizedBox.shrink(),
+                icon: const Icon(Icons.arrow_forward_ios, size: 13),
+                items: const [
+                  DropdownMenuItem(value: 1, child: Text('1 km')),
+                  DropdownMenuItem(value: 5, child: Text('5 km')),
+                  DropdownMenuItem(value: 10, child: Text('10 km')),
+                ],
+                onChanged: (radius) {
+                  if (radius != null) setState(() => _radiusKm = radius);
+                },
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        const Text(
+          'Included alerts',
+          style: TextStyle(
+            color: AppColors.deepTeal,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          'Emergency warnings, incidents and fire bans',
+          style: TextStyle(color: AppColors.deepTeal, fontSize: 11),
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          'Alerts appear in your Inbox. Push notifications follow your device settings.',
+          style: TextStyle(color: AppColors.slate, fontSize: 10),
+        ),
+        const SizedBox(height: 12),
+        FilledButton(
+          onPressed: canSave
+              ? () => widget.onSave(
+                  WatchZone(
+                    name: _nameController.text.trim(),
+                    address: _addressController.text.trim(),
+                    radiusKm: _radiusKm,
+                  ),
+                )
+              : null,
+          child: const Text('Save watch zone'),
+        ),
+        const SizedBox(height: 4),
+        OutlinedButton(onPressed: widget.onCancel, child: const Text('Cancel')),
+      ],
+    );
+  }
+}
+
+class WatchZoneSavedPage extends StatelessWidget {
+  final WatchZone zone;
+  final VoidCallback onManage;
+  final VoidCallback onViewZones;
+
+  const WatchZoneSavedPage({
+    super.key,
+    required this.zone,
+    required this.onManage,
+    required this.onViewZones,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+      children: [
+        Text(
+          'Watch zone saved',
+          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+            color: AppColors.deepTeal,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: AppColors.mint,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(Icons.check_circle, color: AppColors.teal),
+              const SizedBox(height: 12),
+              Text(
+                '${zone.name} has been saved',
+                style: const TextStyle(
+                  color: AppColors.teal,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 16,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(zone.address),
+              Text('${zone.radiusKm} km radius'),
+              const SizedBox(height: 12),
+              const Text(
+                'Warnings for this zone will appear in your Inbox.',
+                style: TextStyle(color: AppColors.slate),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        _WatchZoneCard(zone: zone, onManage: onManage),
+        const SizedBox(height: 10),
+        FilledButton(
+          onPressed: onViewZones,
+          child: const Text('View my watch zones'),
+        ),
+      ],
+    );
+  }
+}
+
+class ManageWatchZonePage extends StatefulWidget {
+  final WatchZone zone;
+  final ValueChanged<WatchZone> onSave;
+  final VoidCallback onRemove;
+
+  const ManageWatchZonePage({
+    super.key,
+    required this.zone,
+    required this.onSave,
+    required this.onRemove,
+  });
+
+  @override
+  State<ManageWatchZonePage> createState() => _ManageWatchZonePageState();
+}
+
+class _ManageWatchZonePageState extends State<ManageWatchZonePage> {
+  late int _radiusKm = widget.zone.radiusKm;
+  late bool _alertsEnabled = widget.zone.alertsEnabled;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+      children: [
+        Text(
+          'Manage watch zone',
+          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+            color: AppColors.deepTeal,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: AppColors.mint,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                widget.zone.name,
+                style: const TextStyle(
+                  color: AppColors.deepTeal,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                widget.zone.address,
+                style: const TextStyle(color: AppColors.slate),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        Text(
+          'Watch radius',
+          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+            color: AppColors.deepTeal,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 8),
+        SegmentedButton<int>(
+          segments: const [
+            ButtonSegment(value: 1, label: Text('1 km')),
+            ButtonSegment(value: 5, label: Text('5 km')),
+            ButtonSegment(value: 10, label: Text('10 km')),
+          ],
+          selected: {_radiusKm},
+          onSelectionChanged: (selection) =>
+              setState(() => _radiusKm = selection.first),
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Alert me about warnings'),
+          subtitle: const Text('New alerts will appear in your inbox.'),
+          value: _alertsEnabled,
+          activeThumbColor: AppColors.teal,
+          onChanged: (enabled) => setState(() => _alertsEnabled = enabled),
+        ),
+        const SizedBox(height: 8),
+        FilledButton(
+          onPressed: () => widget.onSave(
+            widget.zone.copyWith(
+              radiusKm: _radiusKm,
+              alertsEnabled: _alertsEnabled,
+            ),
+          ),
+          child: const Text('Save changes'),
+        ),
+        TextButton.icon(
+          onPressed: widget.onRemove,
+          icon: const Icon(Icons.delete_outline),
+          label: const Text('Remove watch zone'),
+        ),
+      ],
+    );
+  }
+}
+
+class _NotificationStatusCard extends StatelessWidget {
+  final VoidCallback onOpenSettings;
+
+  const _NotificationStatusCard({required this.onOpenSettings});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.mint,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Push notifications are disabled',
+            style: TextStyle(
+              color: AppColors.deepTeal,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Enable them in app settings to receive alerts.',
+            style: TextStyle(color: AppColors.slate, fontSize: 12),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton(
+              onPressed: onOpenSettings,
+              child: const Text('Go to settings'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WatchZoneCard extends StatelessWidget {
+  final WatchZone zone;
+  final VoidCallback onManage;
+  final ValueChanged<bool>? onToggleAlerts;
+
+  const _WatchZoneCard({
+    required this.zone,
+    required this.onManage,
+    this.onToggleAlerts,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        side: const BorderSide(color: Color(0xFFD4E0E0)),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    zone.name,
+                    style: const TextStyle(
+                      color: AppColors.deepTeal,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                if (onToggleAlerts != null)
+                  Switch(
+                    value: zone.alertsEnabled,
+                    activeThumbColor: AppColors.teal,
+                    onChanged: onToggleAlerts,
+                  ),
+              ],
+            ),
+            Text(
+              zone.address,
+              style: const TextStyle(color: AppColors.slate, fontSize: 12),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '${zone.radiusKm} km radius · ${zone.alertsEnabled ? 'Alerts on' : 'Alerts off'}',
+              style: const TextStyle(color: AppColors.slate, fontSize: 11),
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Icon(
+                  zone.warningCount == 0 ? Icons.check : Icons.diamond,
+                  size: 14,
+                  color: zone.warningCount == 0
+                      ? AppColors.teal
+                      : AppColors.orange,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  zone.warningCount == 0
+                      ? 'No warnings'
+                      : '${zone.warningCount} warning${zone.warningCount == 1 ? '' : 's'}',
+                  style: TextStyle(
+                    color: zone.warningCount == 0
+                        ? AppColors.teal
+                        : AppColors.orange,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton(
+                onPressed: onManage,
+                child: const Text('Manage watch zone'),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -662,6 +1152,7 @@ class WarningDetailContent extends StatelessWidget {
           height: 186,
           child: IllustratedEmergencyMap(
             showWarningArea: true,
+            showWarningBoundary: true,
             showHomeZone: false,
             label: 'Affected area · ${warning.area}',
           ),
@@ -717,15 +1208,19 @@ class WarningDetailContent extends StatelessWidget {
 
 class IllustratedEmergencyMap extends StatelessWidget {
   final bool showWarningArea;
+  final bool showWarningBoundary;
   final bool showHomeZone;
-  final bool useWesternAustraliaMap;
+  final bool showLocationPin;
+  final bool showIncidentMarkers;
   final String? label;
 
   const IllustratedEmergencyMap({
     super.key,
     this.showWarningArea = false,
+    this.showWarningBoundary = false,
     this.showHomeZone = false,
-    this.useWesternAustraliaMap = false,
+    this.showLocationPin = false,
+    this.showIncidentMarkers = false,
     this.label,
   });
 
@@ -734,38 +1229,27 @@ class IllustratedEmergencyMap extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        if (useWesternAustraliaMap)
-          const ColoredBox(
-            color: Color(0xFFD8E9E8),
-            child: Image(
-              image: AssetImage('assets/images/map.jpg'),
-              fit: BoxFit.contain,
-            ),
-          )
-        else
-          const CustomPaint(painter: _StreetMapPainter()),
-        if (!useWesternAustraliaMap) ...[
-          const Positioned(
-            left: 15,
-            top: 58,
-            child: Text('Midland', style: TextStyle(fontSize: 11)),
+        CustomPaint(
+          painter: _StreetMapPainter(showWarningBoundary: showWarningBoundary),
+        ),
+        const Align(
+          alignment: Alignment(-0.68, 0.18),
+          child: Text('Perth', style: TextStyle(fontSize: 10)),
+        ),
+        const Align(
+          alignment: Alignment(0.58, -0.58),
+          child: Text('Midland', style: TextStyle(fontSize: 10)),
+        ),
+        const Align(
+          alignment: Alignment(0.28, 0.72),
+          child: Text(
+            'Swan River',
+            style: TextStyle(fontSize: 9, color: AppColors.slate),
           ),
-          const Positioned(
-            right: 22,
-            top: 70,
-            child: Text('Swan View', style: TextStyle(fontSize: 11)),
-          ),
-          const Positioned(
-            left: 18,
-            bottom: 56,
-            child: Text('Great Northern Hwy', style: TextStyle(fontSize: 9)),
-          ),
-        ],
+        ),
         if (showHomeZone)
           Align(
-            alignment: useWesternAustraliaMap
-                ? const Alignment(-0.58, 0.65)
-                : Alignment.center,
+            alignment: Alignment.center,
             child: const DecoratedBox(
               decoration: BoxDecoration(
                 color: Colors.white,
@@ -780,6 +1264,29 @@ class IllustratedEmergencyMap extends StatelessWidget {
               ),
             ),
           ),
+        if (showLocationPin)
+          const Align(
+            alignment: Alignment(-0.42, 0.02),
+            child: Icon(Icons.location_on, color: AppColors.teal, size: 34),
+          ),
+        if (showIncidentMarkers) ...[
+          const Align(
+            alignment: Alignment(-0.32, -0.48),
+            child: _GroupedMapMarker(count: 2),
+          ),
+          const Align(
+            alignment: Alignment(0.72, 0.42),
+            child: _GroupedMapMarker(count: 3),
+          ),
+          const Align(
+            alignment: Alignment(0.05, -0.6),
+            child: Icon(Icons.warning, color: AppColors.yellow, size: 22),
+          ),
+          const Align(
+            alignment: Alignment(0.42, -0.02),
+            child: Icon(Icons.diamond, color: AppColors.orange, size: 24),
+          ),
+        ],
         if (label != null)
           Positioned(
             left: 12,
@@ -803,12 +1310,38 @@ class IllustratedEmergencyMap extends StatelessWidget {
           ),
         if (showWarningArea)
           Align(
-            alignment: useWesternAustraliaMap
-                ? const Alignment(-0.58, 0.45)
-                : const Alignment(0.55, -0.3),
+            alignment: const Alignment(0.55, -0.3),
             child: const Icon(Icons.diamond, color: AppColors.orange, size: 26),
           ),
       ],
+    );
+  }
+}
+
+class _GroupedMapMarker extends StatelessWidget {
+  final int count;
+
+  const _GroupedMapMarker({required this.count});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 26,
+      height: 26,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: AppColors.deepTeal,
+        shape: BoxShape.circle,
+        border: Border.all(color: Colors.white, width: 2),
+      ),
+      child: Text(
+        '$count',
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
     );
   }
 }
@@ -1259,7 +1792,9 @@ class _WaPainter extends CustomPainter {
 }
 
 class _StreetMapPainter extends CustomPainter {
-  const _StreetMapPainter();
+  final bool showWarningBoundary;
+
+  const _StreetMapPainter({this.showWarningBoundary = false});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1311,25 +1846,28 @@ class _StreetMapPainter extends CustomPainter {
       canvas.drawPath(path, minorRoadPaint);
     }
 
-    final area = Path()
-      ..moveTo(size.width * .56, size.height * .28)
-      ..lineTo(size.width * .70, size.height * .20)
-      ..lineTo(size.width * .86, size.height * .31)
-      ..lineTo(size.width * .93, size.height * .58)
-      ..lineTo(size.width * .76, size.height * .76)
-      ..lineTo(size.width * .59, size.height * .61)
-      ..lineTo(size.width * .50, size.height * .43)
-      ..close();
-    canvas.drawPath(area, Paint()..color = const Color(0x66F49A53));
-    canvas.drawPath(
-      area,
-      Paint()
-        ..color = AppColors.orange
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2,
-    );
+    if (showWarningBoundary) {
+      final area = Path()
+        ..moveTo(size.width * .56, size.height * .28)
+        ..lineTo(size.width * .70, size.height * .20)
+        ..lineTo(size.width * .86, size.height * .31)
+        ..lineTo(size.width * .93, size.height * .58)
+        ..lineTo(size.width * .76, size.height * .76)
+        ..lineTo(size.width * .59, size.height * .61)
+        ..lineTo(size.width * .50, size.height * .43)
+        ..close();
+      canvas.drawPath(area, Paint()..color = const Color(0x66F49A53));
+      canvas.drawPath(
+        area,
+        Paint()
+          ..color = AppColors.orange
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2,
+      );
+    }
   }
 
   @override
-  bool shouldRepaint(covariant _StreetMapPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _StreetMapPainter oldDelegate) =>
+      showWarningBoundary != oldDelegate.showWarningBoundary;
 }
