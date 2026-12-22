@@ -33,7 +33,7 @@ class SearchPlacesPage extends StatelessWidget {
     final query = controller.text.trim();
     final results = _resultsFor(query);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
       children: [
         Text(
           query.isEmpty ? 'Find a place' : 'Search results',
@@ -156,7 +156,7 @@ class LocationDetailPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
       children: [
         Text(
           'Location',

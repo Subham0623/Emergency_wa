@@ -22,7 +22,7 @@ class WarningHomePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final featured = warnings.isEmpty ? null : warnings.first;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
       children: [
         if (featured == null)
           _EmptyState(
@@ -85,7 +85,7 @@ class WarningsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 110),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
       children: [
         Text(
           'Warnings near you',
@@ -143,7 +143,7 @@ class _FireDangerPageState extends State<FireDangerPage> {
   Widget build(BuildContext context) {
     final dayLabel = _day == 0 ? 'today' : 'tomorrow';
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
       children: [
         Text(
           'Fire danger',
@@ -235,7 +235,7 @@ class _FireBansPageState extends State<FireBansPage> {
   Widget build(BuildContext context) {
     final isTomorrow = _day == 1;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
       children: [
         Text(
           'Fire bans',
@@ -411,49 +411,55 @@ class MapAlertsPage extends StatelessWidget {
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Alert type', style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 8),
-              for (final item in const [
-                (
-                  Icons.diamond_outlined,
-                  'Warnings',
-                  'Bushfires and other emergencies',
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Alert type',
+                  style: Theme.of(context).textTheme.titleLarge,
                 ),
-                (
-                  Icons.warning_amber,
-                  'Fire danger',
-                  'Daily rating for each district',
+                const SizedBox(height: 8),
+                for (final item in const [
+                  (
+                    Icons.diamond_outlined,
+                    'Warnings',
+                    'Bushfires and other emergencies',
+                  ),
+                  (
+                    Icons.warning_amber,
+                    'Fire danger',
+                    'Daily rating for each district',
+                  ),
+                  (
+                    Icons.local_fire_department_outlined,
+                    'Fire bans',
+                    'Total fire bans in force',
+                  ),
+                ])
+                  ListTile(
+                    leading: Icon(item.$1, color: AppColors.teal),
+                    title: Text(item.$2),
+                    subtitle: Text(item.$3),
+                    trailing: category == _categoryFor(item.$2)
+                        ? const Icon(Icons.check, color: AppColors.teal)
+                        : const Icon(Icons.chevron_right),
+                    onTap: () {
+                      Navigator.pop(context);
+                      onCategorySelected(_categoryFor(item.$2));
+                    },
+                  ),
+                OutlinedButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Close'),
                 ),
-                (
-                  Icons.local_fire_department_outlined,
-                  'Fire bans',
-                  'Total fire bans in force',
-                ),
-              ])
-                ListTile(
-                  leading: Icon(item.$1, color: AppColors.teal),
-                  title: Text(item.$2),
-                  subtitle: Text(item.$3),
-                  trailing: category == _categoryFor(item.$2)
-                      ? const Icon(Icons.check, color: AppColors.teal)
-                      : const Icon(Icons.chevron_right),
-                  onTap: () {
-                    Navigator.pop(context);
-                    onCategorySelected(_categoryFor(item.$2));
-                  },
-                ),
-              OutlinedButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Close'),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -597,7 +603,7 @@ class InboxPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
       children: [
         Text(
           'Alerts inbox',
@@ -748,7 +754,7 @@ class HubPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
       children: [
         Text(
           'My hub',
@@ -866,7 +872,7 @@ class _AddWatchZonePageState extends State<AddWatchZonePage> {
         _nameController.text.trim().isNotEmpty &&
         _addressController.text.trim().isNotEmpty;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
       children: [
         Text(
           'Add watch zone',
@@ -1018,7 +1024,7 @@ class WatchZoneSavedPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
       children: [
         Text(
           'Watch zone saved',
@@ -1093,7 +1099,7 @@ class _ManageWatchZonePageState extends State<ManageWatchZonePage> {
   @override
   Widget build(BuildContext context) {
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
       children: [
         Text(
           'Manage watch zone',
@@ -1323,7 +1329,7 @@ class MenuPage extends StatelessWidget {
       (Icons.menu_book_outlined, 'Resources'),
     ];
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 100),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 120),
       children: [
         Text(
           'Menu',
@@ -1367,7 +1373,7 @@ class WarningDetailContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView(
-      padding: const EdgeInsets.fromLTRB(0, 0, 0, 104),
+      padding: const EdgeInsets.fromLTRB(0, 0, 0, 120),
       children: [
         Tooltip(
           message: 'Open warning area on map',

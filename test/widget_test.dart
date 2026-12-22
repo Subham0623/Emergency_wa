@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import 'package:emergency_wa/main.dart';
 import 'package:emergency_wa/providers/app_state.dart';
+import 'package:emergency_wa/screens/emergency_pages.dart';
 
 void main() {
   testWidgets('home opens warning details', (WidgetTester tester) async {
@@ -310,8 +311,8 @@ void main() {
     final callButtonSize = tester.getSize(
       find.byKey(const Key('call-000-button')),
     );
-    expect(callButtonSize.width, closeTo(132, 0.01));
-    expect(callButtonSize.height, closeTo(53.78, 0.01));
+    expect(callButtonSize.width, closeTo(112, 0.01));
+    expect(callButtonSize.height, closeTo(44, 0.01));
 
     await tester.tap(find.text('Call 000').first);
     await tester.pumpAndSettle();
@@ -372,5 +373,49 @@ void main() {
     expect(mapTransform.value.getMaxScaleOnAxis(), closeTo(1.25, 0.01));
     await tester.sendKeyEvent(LogicalKeyboardKey.minus);
     expect(mapTransform.value.getMaxScaleOnAxis(), closeTo(1, 0.01));
+
+    await tester.tap(find.byKey(const Key('local-map-canvas')));
+    await tester.pumpAndSettle();
+    expect(find.text('Read aloud'), findsOneWidget);
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      1,
+    );
+
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('Warnings near you'), findsOneWidget);
+  });
+
+  testWidgets('alert type sheet scrolls on short screens', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(393, 360);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MapAlertsPage(
+            category: 0,
+            warnings: const [],
+            onBack: () {},
+            onCategorySelected: (_) {},
+            onWarningSelected: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Alert type'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Total fire bans in force'), findsOneWidget);
+    await tester.ensureVisible(find.widgetWithText(OutlinedButton, 'Close'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(OutlinedButton, 'Close'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

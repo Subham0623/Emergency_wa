@@ -468,6 +468,7 @@ class _HomeScreenState extends State<HomeScreen> {
           _stopWhatToDoTransition();
           setState(() {
             _mapOpen = false;
+            _bottomTab = 1;
             _selectedWarning = warning;
           });
         },
