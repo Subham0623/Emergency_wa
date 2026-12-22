@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/watch_zone.dart';
 import '../models/warning.dart';
@@ -331,43 +332,34 @@ class MapAlertsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          child: Row(
+            children: [
+              OutlinedButton.icon(
+                onPressed: onBack,
+                icon: const Icon(Icons.arrow_back, size: 17),
+                label: const Text('Back'),
+                style: OutlinedButton.styleFrom(backgroundColor: Colors.white),
+              ),
+              const Spacer(),
+              OutlinedButton.icon(
+                onPressed: () => _showAlertTypes(context),
+                icon: const Icon(Icons.layers_outlined, size: 17),
+                label: const Text('Alert type'),
+                style: OutlinedButton.styleFrom(backgroundColor: Colors.white),
+              ),
+            ],
+          ),
+        ),
         Expanded(
           child: Stack(
             children: [
               Positioned.fill(
-                child: GestureDetector(
-                  onTap: warnings.isEmpty
+                child: _ZoomableMap(
+                  onMapTap: warnings.isEmpty
                       ? null
                       : () => onWarningSelected(warnings.first),
-                  child: const IllustratedEmergencyMap(
-                    showWarningBoundary: true,
-                    showHomeZone: true,
-                    showIncidentMarkers: true,
-                  ),
-                ),
-              ),
-              Positioned(
-                left: 12,
-                top: 12,
-                child: OutlinedButton.icon(
-                  onPressed: onBack,
-                  icon: const Icon(Icons.arrow_back, size: 17),
-                  label: const Text('Back'),
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                  ),
-                ),
-              ),
-              Positioned(
-                right: 12,
-                top: 12,
-                child: OutlinedButton.icon(
-                  onPressed: () => _showAlertTypes(context),
-                  icon: const Icon(Icons.layers_outlined, size: 17),
-                  label: const Text('Alert type'),
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                  ),
                 ),
               ),
               Positioned(
@@ -480,8 +472,127 @@ class MapAlertsPage extends StatelessWidget {
   }
 }
 
+class _ZoomableMap extends StatefulWidget {
+  final VoidCallback? onMapTap;
+
+  const _ZoomableMap({required this.onMapTap});
+
+  @override
+  State<_ZoomableMap> createState() => _ZoomableMapState();
+}
+
+class _ZoomableMapState extends State<_ZoomableMap> {
+  final _transformationController = TransformationController();
+  final _viewportKey = GlobalKey();
+
+  double get _zoom => _transformationController.value.getMaxScaleOnAxis();
+
+  @override
+  void dispose() {
+    _transformationController.dispose();
+    super.dispose();
+  }
+
+  void _zoomIn() => _setZoom(_zoom * 1.25);
+
+  void _zoomOut() => _setZoom(_zoom / 1.25);
+
+  void _setZoom(double scale) {
+    final size = _viewportKey.currentContext?.size;
+    if (size == null) return;
+
+    final zoom = scale.clamp(1.0, 4.0).toDouble();
+    _transformationController.value = Matrix4.identity()
+      ..translate(size.width * (1 - zoom) / 2, size.height * (1 - zoom) / 2)
+      ..scale(zoom);
+  }
+
+  KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+
+    if (event.logicalKey == LogicalKeyboardKey.equal ||
+        event.logicalKey == LogicalKeyboardKey.numpadAdd) {
+      _zoomIn();
+      return KeyEventResult.handled;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.minus ||
+        event.logicalKey == LogicalKeyboardKey.numpadSubtract) {
+      _zoomOut();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Focus(
+      autofocus: true,
+      onKeyEvent: _handleKeyEvent,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          InteractiveViewer(
+            key: _viewportKey,
+            transformationController: _transformationController,
+            minScale: 1,
+            maxScale: 4,
+            child: GestureDetector(
+              onTap: widget.onMapTap,
+              child: const IllustratedEmergencyMap(
+                showWarningBoundary: true,
+                showHomeZone: true,
+                showIncidentMarkers: true,
+              ),
+            ),
+          ),
+          Positioned(
+            right: 12,
+            top: 12,
+            child: Material(
+              key: const Key('map-zoom-controls'),
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(9),
+              elevation: 2,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: 'Zoom in',
+                    onPressed: _zoomIn,
+                    icon: Image.asset(
+                      'assets/images/zoomin.png',
+                      width: 20,
+                      height: 20,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Zoom out',
+                    onPressed: _zoomOut,
+                    icon: Image.asset(
+                      'assets/images/zoomout.png',
+                      width: 20,
+                      height: 20,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class InboxPage extends StatelessWidget {
-  const InboxPage({super.key});
+  final VoidCallback onRefresh;
+  final VoidCallback onManageWatchZones;
+
+  const InboxPage({
+    super.key,
+    required this.onRefresh,
+    required this.onManageWatchZones,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -495,11 +606,119 @@ class InboxPage extends StatelessWidget {
             fontWeight: FontWeight.w700,
           ),
         ),
+        const SizedBox(height: 4),
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'Updated just now',
+                style: TextStyle(color: AppColors.slate, fontSize: 11),
+              ),
+            ),
+            OutlinedButton(
+              onPressed: onRefresh,
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(92, 34),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                visualDensity: VisualDensity.compact,
+              ),
+              child: const Text('Refresh'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: AppColors.mint,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'emergency WA · New · Yesterday',
+                style: TextStyle(color: AppColors.teal, fontSize: 9),
+              ),
+              SizedBox(height: 10),
+              Text(
+                'Access your watch zones\non all devices',
+                style: TextStyle(
+                  color: AppColors.deepTeal,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  height: 1.25,
+                ),
+              ),
+              SizedBox(height: 10),
+              Text(
+                "Hello! Now that you're logged in, you can access your watch zones on all devices.",
+                style: TextStyle(
+                  color: AppColors.slate,
+                  fontSize: 11,
+                  height: 1.35,
+                ),
+              ),
+            ],
+          ),
+        ),
         const SizedBox(height: 12),
-        const _EmptyState(
-          icon: Icons.mark_email_read_outlined,
-          title: "You're all caught up",
-          message: 'New alerts for your watch zones will appear here.',
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            border: Border.all(color: const Color(0xFFD4E0E0)),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'emergency WA · Friday',
+                style: TextStyle(color: AppColors.slate, fontSize: 9),
+              ),
+              SizedBox(height: 10),
+              Text(
+                'Welcome to emergency WA',
+                style: TextStyle(
+                  color: AppColors.deepTeal,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  height: 1.25,
+                ),
+              ),
+              SizedBox(height: 16),
+              Text(
+                "Welcome to your emergency WA inbox.\nHere, you'll receive important alerts.",
+                style: TextStyle(
+                  color: AppColors.slate,
+                  fontSize: 11,
+                  height: 1.35,
+                ),
+              ),
+              SizedBox(height: 18),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        const Text(
+          'Alerts for your watch zones also appear here.',
+          style: TextStyle(color: AppColors.slate, fontSize: 11),
+        ),
+        const SizedBox(height: 16),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton(
+            onPressed: onManageWatchZones,
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(34),
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              visualDensity: VisualDensity.compact,
+            ),
+            child: const Text('Manage watch zones'),
+          ),
         ),
       ],
     );
@@ -1135,12 +1354,14 @@ class WarningDetailContent extends StatelessWidget {
   final Warning warning;
   final VoidCallback onReadAloud;
   final VoidCallback onWhatToDo;
+  final VoidCallback onOpenMap;
 
   const WarningDetailContent({
     super.key,
     required this.warning,
     required this.onReadAloud,
     required this.onWhatToDo,
+    required this.onOpenMap,
   });
 
   @override
@@ -1148,13 +1369,21 @@ class WarningDetailContent extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(0, 0, 0, 104),
       children: [
-        SizedBox(
-          height: 186,
-          child: IllustratedEmergencyMap(
-            showWarningArea: true,
-            showWarningBoundary: true,
-            showHomeZone: false,
-            label: 'Affected area · ${warning.area}',
+        Tooltip(
+          message: 'Open warning area on map',
+          child: GestureDetector(
+            key: const Key('warning-detail-map'),
+            behavior: HitTestBehavior.opaque,
+            onTap: onOpenMap,
+            child: SizedBox(
+              height: 186,
+              child: IllustratedEmergencyMap(
+                showWarningArea: true,
+                showWarningBoundary: true,
+                showHomeZone: false,
+                label: 'Affected area · ${warning.area}',
+              ),
+            ),
           ),
         ),
         Padding(
@@ -1230,6 +1459,7 @@ class IllustratedEmergencyMap extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         CustomPaint(
+          key: const Key('local-map-canvas'),
           painter: _StreetMapPainter(showWarningBoundary: showWarningBoundary),
         ),
         const Align(

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -28,6 +30,10 @@ class _HomeScreenState extends State<HomeScreen> {
   WatchZone? _savedWatchZone;
   WatchZone? _managingWatchZone;
   Warning? _selectedWarning;
+  bool _animateWhatToDoTransition = false;
+  bool _selectedWarningFromWhatToDo = false;
+  bool _returningFromWhatToDo = false;
+  Timer? _whatToDoTransitionTimer;
   String? _selectedLocation;
   final List<WatchZone> _watchZones = [
     const WatchZone(
@@ -39,11 +45,74 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    _whatToDoTransitionTimer?.cancel();
     _searchController.dispose();
     super.dispose();
   }
 
+  void _stopWhatToDoTransition() {
+    _whatToDoTransitionTimer?.cancel();
+    _whatToDoTransitionTimer = null;
+    _animateWhatToDoTransition = false;
+    _selectedWarningFromWhatToDo = false;
+    _returningFromWhatToDo = false;
+  }
+
+  void _startWhatToDoTransition(VoidCallback updatePage) {
+    _whatToDoTransitionTimer?.cancel();
+    setState(() {
+      _animateWhatToDoTransition = true;
+      updatePage();
+    });
+    _whatToDoTransitionTimer = Timer(const Duration(milliseconds: 300), () {
+      if (mounted) {
+        setState(() {
+          _animateWhatToDoTransition = false;
+          _returningFromWhatToDo = false;
+        });
+      }
+    });
+  }
+
+  void _openWhatToDoPage(Warning warning) {
+    _startWhatToDoTransition(() {
+      _selectedWarning = warning;
+      _selectedWarningFromWhatToDo = true;
+      _returningFromWhatToDo = false;
+    });
+  }
+
+  void _openWarningDetails(Warning warning) {
+    _stopWhatToDoTransition();
+    setState(() => _selectedWarning = warning);
+  }
+
+  void _closeWarningDetails() {
+    if (_selectedWarningFromWhatToDo) {
+      _startWhatToDoTransition(() {
+        _selectedWarning = null;
+        _selectedWarningFromWhatToDo = false;
+        _returningFromWhatToDo = true;
+      });
+      return;
+    }
+
+    _stopWhatToDoTransition();
+    setState(() => _selectedWarning = null);
+  }
+
+  void _openMapPage() {
+    _stopWhatToDoTransition();
+    setState(() => _mapOpen = true);
+  }
+
+  void _openMapFromWarningDetails() {
+    _stopWhatToDoTransition();
+    setState(() => _mapOpen = true);
+  }
+
   void _selectBottomTab(int index) {
+    _stopWhatToDoTransition();
     setState(() {
       _bottomTab = index;
       _menuOpen = false;
@@ -59,6 +128,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _selectCategory(int index) {
+    _stopWhatToDoTransition();
     setState(() {
       _bottomTab = 0;
       _categoryTab = index;
@@ -72,6 +142,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _openMenuItem(String label) {
+    _stopWhatToDoTransition();
     setState(() {
       _menuOpen = false;
       _searchOpen = false;
@@ -97,6 +168,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _saveWatchZone(WatchZone zone) {
+    _stopWhatToDoTransition();
     setState(() {
       _watchZones.add(zone);
       _addingWatchZone = false;
@@ -105,6 +177,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _viewWatchZones() {
+    _stopWhatToDoTransition();
     setState(() {
       _bottomTab = 3;
       _hubTab = 0;
@@ -117,6 +190,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _closeWatchZoneFlow() {
+    _stopWhatToDoTransition();
     setState(() {
       if (_searchOpen && _selectedLocation != null) {
         _bottomTab = 0;
@@ -128,6 +202,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _openSearchPage() {
+    _stopWhatToDoTransition();
     setState(() {
       _bottomTab = 0;
       _searchOpen = true;
@@ -137,6 +212,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _closeSearchPage() {
+    _stopWhatToDoTransition();
     setState(() {
       if (_selectedLocation != null) {
         _selectedLocation = null;
@@ -148,6 +224,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _onPlaceSearchChanged(String query) {
+    _stopWhatToDoTransition();
     setState(() {
       _selectedLocation = null;
       if (_searchController.text != query) _searchController.text = query;
@@ -155,6 +232,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _selectPlace(String location) {
+    _stopWhatToDoTransition();
     setState(() {
       _selectedLocation = location;
       _searchController.text = location;
@@ -162,6 +240,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _addSelectedLocationAsWatchZone() {
+    _stopWhatToDoTransition();
     setState(() {
       _bottomTab = 3;
       _addingWatchZone = true;
@@ -169,6 +248,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _viewNearby() {
+    _stopWhatToDoTransition();
     setState(() {
       _searchOpen = false;
       _selectedLocation = null;
@@ -179,6 +259,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _updateWatchZone(WatchZone updatedZone) {
+    _stopWhatToDoTransition();
     final index = _watchZones.indexWhere(
       (zone) =>
           zone.name == updatedZone.name && zone.address == updatedZone.address,
@@ -191,6 +272,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _removeWatchZone(WatchZone zone) {
+    _stopWhatToDoTransition();
     setState(() {
       _watchZones.removeWhere(
         (item) => item.name == zone.name && item.address == zone.address,
@@ -207,13 +289,17 @@ class _HomeScreenState extends State<HomeScreen> {
       return warning.title.toLowerCase().contains(search) ||
           warning.area.toLowerCase().contains(search);
     }).toList();
-    final showingDetail = _selectedWarning != null;
+    final showingDetail = _selectedWarning != null && !_mapOpen;
     final showingWatchZoneFlow =
         _addingWatchZone ||
         _savedWatchZone != null ||
         _managingWatchZone != null;
     final showingHeader =
-        !_menuOpen && !showingDetail && !showingWatchZoneFlow && !_searchOpen;
+        !_menuOpen &&
+        !showingDetail &&
+        !showingWatchZoneFlow &&
+        !_searchOpen &&
+        !_mapOpen;
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -222,17 +308,24 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           children: [
             if (showingDetail)
-              _BackHeader(onBack: () => setState(() => _selectedWarning = null))
+              _BackHeader(onBack: _closeWarningDetails)
             else if (_menuOpen)
               _BackHeader(onBack: () => setState(() => _menuOpen = false))
             else if (showingWatchZoneFlow)
               _BackHeader(onBack: _closeWatchZoneFlow)
             else if (_searchOpen)
               _BackHeader(onBack: _closeSearchPage)
+            else if (_mapOpen)
+              const SizedBox.shrink()
+            else if (_bottomTab == 2)
+              _BackHeader(onBack: () => _selectBottomTab(0))
             else
               _BrandHeader(
                 onRadio: () => _showMessage('Emergency radio is a preview.'),
-                onMenu: () => setState(() => _menuOpen = true),
+                onMenu: () {
+                  _stopWhatToDoTransition();
+                  setState(() => _menuOpen = true);
+                },
               ),
             if (showingHeader &&
                 !_mapOpen &&
@@ -248,7 +341,53 @@ class _HomeScreenState extends State<HomeScreen> {
                 selectedIndex: _categoryTab,
                 onSelected: _selectCategory,
               ),
-            Expanded(child: _buildPage(filteredWarnings)),
+            Expanded(
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 300),
+                layoutBuilder: (currentChild, previousChildren) => Stack(
+                  fit: StackFit.expand,
+                  children: _returningFromWhatToDo
+                      ? [
+                          if (currentChild != null) currentChild,
+                          ...previousChildren,
+                        ]
+                      : [
+                          ...previousChildren,
+                          if (currentChild != null) currentChild,
+                        ],
+                ),
+                transitionBuilder: (child, animation) => AnimatedBuilder(
+                  animation: animation,
+                  child: child,
+                  builder: (context, child) {
+                    final isWhatToDoPage =
+                        child?.key is ValueKey<String> &&
+                        (child!.key! as ValueKey<String>).value.startsWith(
+                          'what-to-do-',
+                        );
+                    final offset =
+                        !_animateWhatToDoTransition || !isWhatToDoPage
+                        ? Offset.zero
+                        : animation.status == AnimationStatus.reverse
+                        ? Offset.lerp(
+                            Offset.zero,
+                            const Offset(1, 0),
+                            Curves.easeOut.transform(1 - animation.value),
+                          )!
+                        : Offset.lerp(
+                            const Offset(1, 0),
+                            Offset.zero,
+                            Curves.easeOut.transform(animation.value),
+                          )!;
+                    return FractionalTranslation(
+                      translation: offset,
+                      child: child,
+                    );
+                  },
+                ),
+                child: _keyedPage(_buildPage(filteredWarnings)),
+              ),
+            ),
           ],
         ),
       ),
@@ -268,6 +407,7 @@ class _HomeScreenState extends State<HomeScreen> {
         onClose: () => setState(() => _menuOpen = false),
       );
     }
+
     if (_addingWatchZone) {
       return AddWatchZonePage(
         onSave: _saveWatchZone,
@@ -318,21 +458,30 @@ class _HomeScreenState extends State<HomeScreen> {
         onNearMe: () => _selectPlace('Perth WA'),
       );
     }
-    if (_selectedWarning case final warning?) {
-      return WarningDetailContent(
-        warning: warning,
-        onReadAloud: () => _showMessage('Read aloud is a preview.'),
-        onWhatToDo: () => _showWhatToDo(warning),
-      );
-    }
     if (_mapOpen) {
       return MapAlertsPage(
         category: _categoryTab,
         warnings: warnings,
         onBack: () => setState(() => _mapOpen = false),
         onCategorySelected: _selectCategory,
-        onWarningSelected: (warning) =>
-            setState(() => _selectedWarning = warning),
+        onWarningSelected: (warning) {
+          _stopWhatToDoTransition();
+          setState(() {
+            _mapOpen = false;
+            _selectedWarning = warning;
+          });
+        },
+      );
+    }
+    if (_selectedWarning case final warning?) {
+      return WarningDetailContent(
+        key: ValueKey(
+          '${_selectedWarningFromWhatToDo ? 'what-to-do' : 'warning-detail'}-${warning.id}',
+        ),
+        warning: warning,
+        onReadAloud: () => _showMessage('Read aloud is a preview.'),
+        onWhatToDo: () => _showWhatToDo(warning),
+        onOpenMap: _openMapFromWarningDetails,
       );
     }
     if (_bottomTab == 0) {
@@ -344,22 +493,23 @@ class _HomeScreenState extends State<HomeScreen> {
         default:
           return WarningHomePage(
             warnings: warnings,
-            onWarningSelected: (warning) =>
-                setState(() => _selectedWarning = warning),
-            onMapSelected: () => setState(() => _mapOpen = true),
+            onWarningSelected: _openWhatToDoPage,
+            onMapSelected: _openMapPage,
           );
       }
     }
     if (_bottomTab == 1) {
       return WarningsPage(
         warnings: warnings,
-        onWarningSelected: (warning) =>
-            setState(() => _selectedWarning = warning),
-        onMapSelected: () => setState(() => _mapOpen = true),
+        onWarningSelected: _openWarningDetails,
+        onMapSelected: _openMapPage,
       );
     }
     if (_bottomTab == 2) {
-      return const InboxPage();
+      return InboxPage(
+        onRefresh: () => _showMessage('Inbox is up to date.'),
+        onManageWatchZones: _viewWatchZones,
+      );
     }
     return HubPage(
       selectedTab: _hubTab,
@@ -370,6 +520,19 @@ class _HomeScreenState extends State<HomeScreen> {
       onToggleAlerts: _updateWatchZone,
       onNotificationSettings: () =>
           _showMessage('Notification settings are a preview.'),
+    );
+  }
+
+  Widget _keyedPage(Widget page) {
+    final warning = _selectedWarning;
+    final key = warning != null && !_mapOpen
+        ? ValueKey(
+            '${_selectedWarningFromWhatToDo ? 'what-to-do' : 'warning-detail'}-${warning.id}',
+          )
+        : ValueKey(page.runtimeType);
+    return KeyedSubtree(
+      key: key,
+      child: Material(color: Colors.white, child: page),
     );
   }
 

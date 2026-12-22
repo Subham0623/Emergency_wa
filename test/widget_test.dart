@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -17,10 +18,66 @@ void main() {
     expect(find.text('Emergency WA'), findsOneWidget);
     expect(find.text('Bushfire near Wanneroo'), findsOneWidget);
 
+    final homeMapStart = tester.getRect(
+      find.byKey(const Key('home-map-preview')),
+    );
     await tester.tap(find.text('What to do').first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    final homeMapDuringTransition = tester.getRect(
+      find.byKey(const Key('home-map-preview')),
+    );
+    expect(homeMapDuringTransition.left, closeTo(homeMapStart.left, 0.1));
+    final warningMapDuringTransition = tester.getRect(
+      find.byKey(const Key('warning-detail-map')),
+    );
+    expect(find.byKey(const Key('warning-detail-map')), findsOneWidget);
+    expect(
+      tester.widget<AnimatedSwitcher>(find.byType(AnimatedSwitcher)).duration,
+      const Duration(milliseconds: 300),
+    );
     await tester.pumpAndSettle();
 
+    expect(find.byKey(const Key('home-map-preview')), findsNothing);
+    expect(
+      warningMapDuringTransition.left,
+      greaterThan(
+        tester.getRect(find.byKey(const Key('warning-detail-map'))).left,
+      ),
+    );
     expect(find.textContaining('Affected area'), findsOneWidget);
+    expect(find.text('Read aloud'), findsOneWidget);
+
+    final warningMapRest = tester.getRect(
+      find.byKey(const Key('warning-detail-map')),
+    );
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Back'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(
+      tester.getRect(find.byKey(const Key('warning-detail-map'))).left,
+      greaterThan(warningMapRest.left),
+    );
+    expect(
+      tester.getRect(find.byKey(const Key('home-map-preview'))).left,
+      closeTo(homeMapStart.left, 0.1),
+    );
+    expect(
+      tester.widget<AnimatedSwitcher>(find.byType(AnimatedSwitcher)).duration,
+      const Duration(milliseconds: 300),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('warning-detail-map')), findsNothing);
+
+    await tester.tap(find.text('What to do').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('warning-detail-map')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('map-zoom-controls')), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Alert type'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Back'));
+    await tester.pumpAndSettle();
     expect(find.text('Read aloud'), findsOneWidget);
   });
 
@@ -195,7 +252,13 @@ void main() {
     expect(find.text('Bushfire near Wanneroo'), findsOneWidget);
   });
 
-  testWidgets('inbox displays its empty state', (WidgetTester tester) async {
+  testWidgets('inbox shows welcome messages and watch zone actions', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       ChangeNotifierProvider(
         create: (_) => AppState(),
@@ -204,8 +267,34 @@ void main() {
     );
 
     await tester.tap(find.text('Inbox'));
+    await tester.pump();
+    expect(tester.getRect(find.text('Alerts inbox')).left, closeTo(16, 0.1));
     await tester.pumpAndSettle();
-    expect(find.text("You're all caught up"), findsOneWidget);
+    expect(find.text('Alerts inbox'), findsOneWidget);
+    expect(find.text('Updated just now'), findsOneWidget);
+    expect(
+      find.text('Access your watch zones\non all devices'),
+      findsOneWidget,
+    );
+    expect(find.text('Welcome to emergency WA'), findsOneWidget);
+    expect(
+      find.text('Alerts for your watch zones also appear here.'),
+      findsOneWidget,
+    );
+    expect(find.text('Manage watch zones'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('Emergency WA'), findsOneWidget);
+    await tester.tap(find.text('Inbox'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Refresh'));
+    await tester.pumpAndSettle();
+    expect(find.text('Inbox is up to date.'), findsOneWidget);
+    await tester.tap(find.text('Manage watch zones'));
+    await tester.pumpAndSettle();
+    expect(find.text('Home zone'), findsOneWidget);
   });
 
   testWidgets('call 000 opens a confirmation page', (
@@ -246,8 +335,42 @@ void main() {
     await tester.tap(find.byKey(const Key('home-map-preview')));
     await tester.pumpAndSettle();
 
-    expect(find.byType(Image), findsNothing);
     expect(find.text('Perth'), findsWidgets);
     expect(find.text('Perth area · sample locations only'), findsOneWidget);
+    final alertTypeButton = tester.getRect(
+      find.widgetWithText(OutlinedButton, 'Alert type'),
+    );
+    final mapBounds = tester.getRect(find.byKey(const Key('local-map-canvas')));
+    expect(alertTypeButton.bottom, lessThanOrEqualTo(mapBounds.top));
+    expect(find.byTooltip('Zoom in'), findsOneWidget);
+    expect(find.byTooltip('Zoom out'), findsOneWidget);
+    final zoomControls = tester.getRect(
+      find.byKey(const Key('map-zoom-controls')),
+    );
+    expect(mapBounds.right - zoomControls.right, closeTo(12, 1));
+    expect(zoomControls.top - mapBounds.top, closeTo(12, 1));
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Image &&
+            widget.image == const AssetImage('assets/images/zoomin.png'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Image &&
+            widget.image == const AssetImage('assets/images/zoomout.png'),
+      ),
+      findsOneWidget,
+    );
+    final mapTransform = tester
+        .widget<InteractiveViewer>(find.byType(InteractiveViewer))
+        .transformationController!;
+    await tester.tap(find.byTooltip('Zoom in'));
+    expect(mapTransform.value.getMaxScaleOnAxis(), closeTo(1.25, 0.01));
+    await tester.sendKeyEvent(LogicalKeyboardKey.minus);
+    expect(mapTransform.value.getMaxScaleOnAxis(), closeTo(1, 0.01));
   });
 }
